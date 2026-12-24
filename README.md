@@ -1,3 +1,18 @@
+## HeartSense AI dashboard
+
+Run from the repository root using Python 3.12.
+
+```sh
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+Use **Risk Assessment** and load either fictional example. The saved classifier determines the label. Green with a check means Low Risk and red with a warning means High Risk. The score is the model output for class 1. It is not a clinical diagnosis or a calibrated estimate of future risk. Only use de-identified research data.
+
+The same model pipeline handles manual inputs, reviewed reports and batch CSV. Report text extraction needs Tesseract and Poppler for scans. Verify all extracted fields. SHAP values are approximate, based on a reference sample. History lives in the browser session and resets on reload. Use the report print dialog for PDF output. The previous interface is preserved in legacy_app.py. Its history storage is separate.
+
+Run `python -m unittest test_risk` to check both classes across all six models, validation and report parsing.
+
 # Heart Disease Risk Prediction Using Machine Learning
 
 ## Overview
