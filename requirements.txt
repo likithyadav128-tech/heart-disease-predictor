@@ -8,3 +8,7 @@ scipy==1.18.0
 shap
 fpdf2
 plotly
+pdfplumber
+pytesseract
+pdf2image
+Pillow

@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>HeartSense AI | Research dashboard</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #02090c;
+      color: #f5fcfa;
+      font:
+        16px Arial,
+        sans-serif;
+      --green: #39efb1;
+      overflow-x: hidden;
+    }
+    button {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: none;
+      cursor: pointer;
+      transition:
+        background 0.25s,
+        transform 0.25s,
+        color 0.25s;
+    }
+    button:hover {
+      color: var(--green);
+      transform: translateY(-2px);
+    }
+    button:focus-visible {
+      outline: 2px solid var(--green);
+    }
+    .wrap {
+      max-width: 1600px;
+      margin: auto;
+      padding: 0 6%;
+      position: relative;
+    }
+    header,
+    nav,
+    .logo,
+    .actions,
+    .row,
+    .metric,
+    .cap {
+      display: flex;
+      align-items: center;
+    }
+    header,
+    .row,
+    .metric {
+      justify-content: space-between;
+    }
+    header {
+      height: 94px;
+      border-bottom: 1px solid #b7ffe818;
+      position: relative;
+      z-index: 5;
+    }
+    nav {
+      gap: 30px;
+      color: #b9c9cc;
+      font-size: 15px;
+    }
+    .logo {
+      font-weight: bold;
+      font-size: 23px;
+      letter-spacing: -1px;
+      gap: 9px;
+    }
+    .logo svg {
+      width: 37px;
+    }
+    .green,
+    em {
+      color: var(--green);
+      font-style: normal;
+    }
+    .btn {
+      border: 1px solid #60817e80;
+      padding: 16px 25px;
+      border-radius: 11px;
+      font-weight: 600;
+      font-size: 15px;
+    }
+    .solid {
+      color: #01251b;
+      background: var(--green);
+      border-color: transparent;
+      box-shadow: 0 6px 35px #0affad20;
+    }
+    .solid:hover {
+      color: #001912;
+      background: #85ffce;
+      box-shadow: 0 6px 35px #0affad45;
+    }
+    .mini {
+      padding: 11px 17px;
+      font-size: 14px;
+    }
+    .hero {
+      display: grid;
+      grid-template-columns: 47% 53%;
+      align-items: center;
+      min-height: clamp(580px, 75vh, 850px);
+      position: relative;
+    }
+    .copy {
+      position: relative;
+      z-index: 3;
+    }
+    .cap {
+      gap: 10px;
+      font: 600 12px Arial;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #73eec9;
+    }
+    .cap:before {
+      content: "";
+      width: 30px;
+      height: 1px;
+      background: currentColor;
+    }
+    h1 {
+      font-size: clamp(48px, 5.45vw, 88px);
+      letter-spacing: -0.065em;
+      line-height: 1.035;
+      margin: 25px 0;
+      font-weight: 650;
+    }
+    p {
+      line-height: 1.65;
+      color: #abc0c3;
+      font-size: clamp(16px, 1.35vw, 20px);
+      max-width: 460px;
+      margin: 0 0 32px;
+    }
+    .actions {
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .scene {
+      position: relative;
+      aspect-ratio: 1/1;
+      width: 100%;
+      mix-blend-mode: screen;
+      background: radial-gradient(ellipse, #03463766, transparent 69%);
+    }
+    .scene img {
+      position: absolute;
+      left: 13%;
+      top: 9%;
+      width: 74%;
+      height: 74%;
+      object-fit: contain;
+      mix-blend-mode: screen;
+      animation: beat 1.85s infinite;
+      filter: contrast(1.08);
+    }
+    .orbit,
+    .base {
+      position: absolute;
+      border: 1px solid #53ffcb35;
+      border-radius: 50%;
+      inset: 11%;
+      transform: rotate(-22deg) scaleY(0.87);
+    }
+    .orbit:after,
+    .base:after {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border-radius: 50%;
+      border-top: 2px solid #62ffcc77;
+      border-left: 2px solid transparent;
+      animation: spin 10s linear infinite;
+    }
+    .o2 {
+      inset: 5%;
+      transform: rotate(39deg) scaleY(0.87);
+      border-style: dashed;
+      border-color: #62ffcc26;
+    }
+    .base {
+      inset: 82% 24% 8%;
+      transform: none;
+      border: 1px solid #35f6bc99;
+      box-shadow:
+        0 0 30px #12ffad24,
+        inset 0 0 18px #15ffad55;
+      background: radial-gradient(
+        ellipse,
+        #7effdb99,
+        #06dea833 30%,
+        transparent 67%
+      );
+    }
+    .base:before {
+      position: absolute;
+      content: "";
+      inset: 15% 9%;
+      border: 1px solid #34ffc4aa;
+      border-radius: 50%;
+    }
+    .tile {
+      position: absolute;
+      z-index: 2;
+      background: linear-gradient(130deg, #0f2729ed, #071316db);
+      border: 1px solid #8efbdd38;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 14px 38px #0005;
+      border-radius: 14px;
+      padding: 16px 18px;
+      font-size: 13px;
+      color: #bad1cf;
+      animation: float 5s ease-in-out infinite;
+    }
+    .tile b {
+      display: block;
+      font-size: 26px;
+      color: white;
+      margin-top: 6px;
+      letter-spacing: -1px;
+    }
+    .tile small {
+      font-size: 13px;
+      color: #91b0ae;
+      font-weight: 400;
+      letter-spacing: 0;
+    }
+    .a {
+      top: 22%;
+      right: 0;
+    }
+    .b {
+      bottom: 21%;
+      left: 0;
+      animation-delay: -2s;
+    }
+    .ecg {
+      width: 124px;
+      height: 32px;
+      display: block;
+      margin-top: 6px;
+      stroke: var(--green);
+      fill: none;
+      stroke-width: 1.6;
+      stroke-dasharray: 210;
+      animation: trace 3s linear infinite;
+    }
+    .tinybar {
+      width: 124px;
+      background: #25423f;
+      height: 4px;
+      border-radius: 5px;
+      margin: 12px 0 3px;
+    }
+    .tinybar i {
+      display: block;
+      width: 91.85%;
+      background: var(--green);
+      height: 100%;
+      border-radius: 5px;
+    }
+    .strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-block: 1px solid #81dfc52e;
+      padding: 28px 0;
+      gap: 12px;
+    }
+    .stat {
+      padding-left: 15%;
+      border-left: 1px solid #81dfc52e;
+    }
+    .stat:first-child {
+      padding: 0;
+      border: 0;
+    }
+    .stat strong {
+      font-size: clamp(26px, 2.6vw, 42px);
+      letter-spacing: -1px;
+      display: block;
+    }
+    .stat span,
+    footer {
+      color: #98afaf;
+      font-size: 14px;
+    }
+    .stat span {
+      display: block;
+      margin-top: 7px;
+    }
+    footer {
+      padding: 24px 0 30px;
+      line-height: 1.5;
+    }
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    dialog {
+      color: white;
+      background: #09181c;
+      border: 1px solid #33534f;
+      border-radius: 22px;
+      width: min(500px, 94vw);
+      padding: 28px;
+      box-shadow: 0 30px 100px #0009;
+    }
+    dialog[open] {
+      animation: pop 0.4s cubic-bezier(0.22, 1.4, 0.5, 1);
+    }
+    dialog::backdrop {
+      background: #01070bc9;
+      backdrop-filter: blur(8px);
+    }
+    #drawer {
+      margin: 0 0 0 auto;
+      height: 100dvh;
+      max-height: none;
+      border-radius: 20px 0 0 20px;
+    }
+    #drawer[open] {
+      animation: slide 0.55s cubic-bezier(0.17, 0.9, 0.3, 1);
+    }
+    .close {
+      font-size: 28px;
+      color: #a7c4bc;
+    }
+    .metric {
+      padding: 15px 0;
+      border-bottom: 1px solid #24413e;
+      gap: 10px;
+    }
+    .metric b {
+      color: var(--green);
+    }
+    dialog h2 {
+      letter-spacing: -1px;
+      font-size: 30px;
+      margin: 24px 0 12px;
+    }
+    dialog p {
+      font-size: 16px;
+      margin: 14px 0;
+    }
+    dialog .actions {
+      margin-top: 24px;
+    }
+    .reveal {
+      animation: rise 0.75s both cubic-bezier(0.2, 0.75, 0.2, 1);
+      animation-delay: var(--d, 0s);
+    }
+    .enter {
+      animation: slide 1s both cubic-bezier(0.15, 0.85, 0.25, 1);
+    }
+    .tilein {
+      animation: pop 0.6s 0.75s both;
+    }
+    .tilein:nth-child(2) {
+      animation-delay: 1s;
+    }
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(30px);
+        filter: blur(7px);
+      }
+    }
+    @keyframes slide {
+      from {
+        opacity: 0;
+        transform: translateX(100px);
+      }
+    }
+    @keyframes pop {
+      from {
+        opacity: 0;
+        transform: scale(0.82) translateY(18px);
+      }
+    }
+    @keyframes beat {
+      0%,
+      30%,
+      100% {
+        transform: scale(1);
+      }
+      8% {
+        transform: scale(1.035);
+      }
+      15% {
+        transform: scale(1.008);
+      }
+      21% {
+        transform: scale(1.021);
+      }
+    }
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+    @keyframes float {
+      50% {
+        transform: translateY(-10px);
+      }
+    }
+    @keyframes trace {
+      from {
+        stroke-dashoffset: 420;
+      }
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+    @media (max-width: 950px) {
+      nav {
+        gap: 8px;
+      }
+      .wrap {
+        padding: 0 4%;
+      }
+      .tile {
+        padding: 10px;
+      }
+      .hero {
+        min-height: 510px;
+      }
+      .btn {
+        padding: 13px 15px;
+      }
+      .a {
+        right: -3%;
+      }
+      .b {
+        left: -3%;
+      }
+      .tile b {
+        font-size: 22px;
+      }
+      .ecg,
+      .tinybar {
+        width: 95px;
+      }
+    }
+    @media (max-width: 760px) {
+      header {
+        height: auto;
+        flex-wrap: wrap;
+        padding: 18px 0 10px;
+        gap: 14px;
+      }
+      nav {
+        order: 3;
+        width: 100%;
+        justify-content: space-between;
+        font-size: 14px;
+      }
+      .hero {
+        display: flex;
+        flex-direction: column;
+        padding-top: 40px;
+        align-items: stretch;
+      }
+      .wrap {
+        padding: 0 5%;
+      }
+      .logo {
+        font-size: 20px;
+      }
+      .mini {
+        font-size: 13px;
+        padding: 10px;
+      }
+      .scene {
+        max-width: 500px;
+        margin: 10px auto;
+      }
+      .copy p {
+        margin-bottom: 22px;
+      }
+      .strip {
+        grid-template-columns: 1fr 1fr;
+        row-gap: 24px;
+      }
+      .stat:nth-child(3) {
+        padding: 0;
+        border: none;
+      }
+      h1 {
+        font-size: clamp(40px, 10.7vw, 62px);
+        margin: 18px 0;
+      }
+      .actions {
+        gap: 10px;
+      }
+      .actions button {
+        font-size: 14px;
+      }
+      .tile {
+        font-size: 12px;
+      }
+      .tile b {
+        font-size: 19px;
+      }
+      .a {
+        top: 12%;
+      }
+      .b {
+        bottom: 14%;
+      }
+      footer {
+        flex-wrap: wrap;
+        gap: 16px;
+      }
+      .ecg {
+        height: 23px;
+      }
+      .cap {
+        font-size: 11px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+    .paused .orbit:after,
+    .paused .base:after {
+      animation-play-state: paused;
+    }</style
+  ><link rel="stylesheet" href="modules.css" />
+  <div class="wrap">
+    <canvas aria-hidden="true"></canvas>
+    <header class="reveal">
+      <div class="logo">
+        <svg
+          viewBox="0 0 40 38"
+          fill="none"
+          stroke="#39efb1"
+          stroke-width="2.6"
+          stroke-linejoin="round"
+        >
+          <path d="M20 34 5 19C-5 6 11-3 20 8 29-3 45 6 35 19Z" />
+          <path d="M2 18H13L17 12 22 24 26 17H38" /></svg
+        ><span>HeartSense <em>AI</em></span>
+      </div>
+      <nav id="nav"></nav>
+      <button class="btn mini" id="replay" onclick="replay()">
+        ↻ &nbsp;Replay intro
+      </button>
+    </header>
+    <div id="overview">
+      <main class="hero">
+        <div class="copy">
+          <div class="cap reveal" style="--d: 0.12s">
+            Heart disease prediction
+          </div>
+          <h1 class="reveal" style="--d: 0.22s">
+            Your heart data.<br /><em>Explained.</em>
+          </h1>
+          <p class="reveal" style="--d: 0.34s">
+            Explore how 11 clinical measurements shape a heart disease
+            prediction. See which factors influence the result.
+          </p>
+          <div class="actions reveal" style="--d: 0.48s">
+            <button class="btn solid" onclick="go(1)">Risk Assessment</button
+            ><button class="btn" onclick="go(3)">Compare models</button>
+          </div>
+        </div>
+        <div class="scene enter">
+          <div class="orbit"></div>
+          <div class="orbit o2"></div>
+          <div class="base"></div>
+          <img src="heart.png" alt="Glowing anatomical heart" />
+          <div
+            class="tilein"
+            style="position: absolute; inset: 0; pointer-events: none"
+          >
+            <div class="tile a">
+              Sample heart rate<b>72 <small>bpm</small></b
+              ><svg class="ecg" viewBox="0 0 124 32">
+                <path
+                  d="M0 17H14Q17 10 22 17H31L36 21 42 2 48 30 53 17H64Q69 8 75 17H87L90 21 94 3 99 28 104 17H124"
+                />
+              </svg>
+            </div>
+          </div>
+          <div
+            class="tilein"
+            style="
+              position: absolute;
+              inset: 0;
+              pointer-events: none;
+              animation-delay: 1s;
+            "
+          >
+            <div class="tile b">
+              Ensemble test accuracy<b>91.85%</b>
+              <div class="tinybar"><i></i></div>
+            </div>
+          </div>
+        </div>
+      </main>
+      <section class="strip reveal" style="--d: 0.65s">
+        <div class="stat"><strong>918</strong><span>Dataset records</span></div>
+        <div class="stat">
+          <strong>11</strong><span>Clinical features</span>
+        </div>
+        <div class="stat"><strong>6</strong><span>Models compared</span></div>
+        <div class="stat">
+          <strong>0.9394</strong><span>Ensemble ROC-AUC</span>
+        </div>
+      </section>
+    </div>
+    <main id="workspace"></main>
+    <footer class="row">
+      <span>Educational use only. No clinical diagnosis.</span
+      ><button id="pause">Ⅱ &nbsp; Pause motion</button>
+    </footer>
+  </div>
+  <dialog id="info">
+    <div class="row">
+      <div class="cap">HeartSense AI · Research</div>
+      <button
+        class="close"
+        aria-label="Close"
+        onclick="this.closest('dialog').close()"
+      >
+        ×
+      </button>
+    </div>
+    <div id="details"></div>
+  </dialog>
+  <script src="stats.js"></script>
+  <script src="app.js"></script>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    let stopped = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function motion() {
+      document.body.classList.toggle("paused", stopped);
+      document
+        .querySelectorAll(".scene,.scene *")
+        .forEach(
+          (e) => (e.style.animationPlayState = stopped ? "paused" : "running"),
+        );
+      $("#pause").textContent = stopped
+        ? "▷  Resume motion"
+        : "Ⅱ  Pause motion";
+    }
+    $("#pause").onclick = () => {
+      stopped = !stopped;
+      motion();
+    };
+    motion();
+    function replay() {
+      go(0);
+      stopped = false;
+      motion();
+      document.querySelectorAll(".wrap *").forEach((e) =>
+        e.getAnimations().forEach((a) => {
+          a.currentTime = 0;
+          a.play();
+        }),
+      );
+      window.scrollTo(0, 0);
+    }
+    let c = $("canvas"),
+      ctx = c.getContext("2d"),
+      t = 0;
+    function draw() {
+      if (location.hash && location.hash !== "#overview") {
+        ctx.clearRect(0, 0, c.width, c.height);
+        requestAnimationFrame(draw);
+        return;
+      }
+      if (!stopped || !t) {
+        let w = c.clientWidth,
+          h = c.clientHeight;
+        if (c.width !== w || c.height !== h) {
+          c.width = w;
+          c.height = h;
+        }
+        ctx.clearRect(0, 0, w, h);
+        t += 0.009;
+        for (let k = 0; k < 10; k++) {
+          ctx.fillStyle = "rgba(47,239,183," + (0.24 - k * 0.017) + ")";
+          for (let x = 0; x < w; x += 6) {
+            let y =
+              h * 0.67 +
+              Math.sin(x * 0.006 + t + k * 0.08) * 38 +
+              Math.cos(x * 0.011 - t) * 18 +
+              k * 4;
+            ctx.fillRect(x, y, 1.1, 1.1);
+          }
+        }
+      }
+      requestAnimationFrame(draw);
+    }
+    draw();
+  </script>
+</html>
