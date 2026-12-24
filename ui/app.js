@@ -1,3 +1,5 @@
+let streamlitConnected = false;
+let worker = null;
 const q = (s) => document.querySelector(s),
   pages = [
     "Overview",
@@ -219,13 +221,15 @@ function risk(m = 0) {
       "<h2>Batch settings</h2>" +
         picker +
         note(
-          "The server validates all rows before scoring. Maximum 2 MB and 2,000 rows.",
+          "Use the template with comma-separated values. Maximum 2 MB and 2,000 rows.",
         ) +
         '<h3>Required columns</h3><p style="overflow-wrap:anywhere">' +
         head.split(",").join(" · ") +
         "</p>",
     );
-  if (m === 2)
+  if (m === 2 && !streamlitConnected)
+    content = panel("<h2>Report review</h2><p>PDF and image extraction requires the Python app. Enter the values manually or import a CSV in this version.</p>" + acts(btn("Enter values", "risk(0)", true), btn("Import CSV", "risk(1)")));
+  if (m === 2 && streamlitConnected)
     content = two(
       '<h2>Report review</h2><p>Use a de-identified research report only. The server extracts fields for your review.</p><div class="drop"><label>PDF, PNG or JPEG · up to 5 MB<input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg"></label></div>' +
         btn("Extract fields", "readReport()", true),
@@ -237,7 +241,7 @@ function risk(m = 0) {
     );
   q("#bodyarea").innerHTML =
     tabs(["Manual entry", "Batch CSV", "Upload report"], m, "risk") + content;
-  q("#model").selectedIndex = model;
+  if (q("#model")) q("#model").selectedIndex = model;
   if (!m) {
     F.forEach((_, i) => {
       let el = q("#f" + i);
@@ -449,6 +453,10 @@ function post(type, payload) {
 function releaseRequest() {
   if (!pending) return;
   clearTimeout(pending.timer);
+  if (pending.local && worker) {
+    worker.terminate();
+    worker = null;
+  }
   pending = null;
 }
 modal.addEventListener("close", () => {
@@ -465,19 +473,48 @@ function send(kind, data, report = null, save = false) {
   const timeout = kind === "single" ? 20000 : 90000;
   const timer = setTimeout(() => {
     if (pending?.id !== id) return;
-    releaseRequest();
-    pop('<h2>Request timed out</h2><p>Close this window and try again.</p>');
+    if (pending.local) {
+      releaseRequest();
+      pop("<h2>Model unavailable</h2><p>Check that the complete ui folder is deployed, then reload the page.</p>");
+      return;
+    }
+    // Continue listening. A cold server may still deliver the matching result.
+    pop('<h2>Still waiting for the server</h2>' +
+        '<p role="status">A late result will appear here automatically.</p>' +
+        (kind === "single" ? '<p>Check your Streamlit connection or close this window to retry.</p>' : '') +
+        btn("Close", "modal.close()"));
   }, timeout);
   pending = { id, kind, data, report, save, timer };
   const title = kind === "report" ? "Reading report"
     : kind === "explain" ? "Calculating SHAP contributions" : "Analyzing inputs";
   pop("<h2>" + title + '</h2><p role="status">Processing your request…</p>');
-  post("setComponentValue", { value: {id, kind, model: modelName, data}, dataType: "json" });
+  const request = {id, kind, model: modelName, data};
+  if (streamlitConnected) {
+    post("setComponentValue", {value: request, dataType: "json"});
+    return;
+  }
+  pending.local = true;
+  try {
+    if (!worker) worker = new Worker("./inference.js?v=1");
+    worker.onmessage = event => deliver(event.data);
+    worker.onerror = () => {
+      worker?.terminate();
+      worker = null;
+      deliver({id, error:"Cannot start the model. Check that inference.js was deployed."});
+    };
+    worker.postMessage(request);
+  } catch {
+    deliver({id, error:"Open the site through Cloudflare Pages or a local web server."});
+  }
 }
 window.addEventListener("message", (e) => {
-  if (e.source !== parent || e.data?.type !== "streamlit:render") return;
-  const reply = e.data.args.reply;
+  if (window === parent || e.source !== parent || e.data?.type !== "streamlit:render") return;
+  streamlitConnected = true;
+  deliver(e.data.args.reply);
+});
+function deliver(reply) {
   if (!pending || reply?.id !== pending.id || !modal.open) return;
+  pending.local = false; // Keep the loaded model for later requests.
   const {kind, data, report, save} = pending;
   releaseRequest();
   if (reply.error) {
@@ -514,9 +551,11 @@ window.addEventListener("message", (e) => {
       " of 11 inputs found. Verify the values and fill any gaps before assessment.</p>" +
       btn("Review inputs", "modal.close()", true),
   );
-});
-post("componentReady", { apiVersion: 1 });
-post("setFrameHeight", { height: 900 });
+}
+if (window.parent !== window) {
+  post("componentReady", { apiVersion: 1 });
+  post("setFrameHeight", { height: 900 });
+}
 async function readReport() {
   const f = q("#file").files[0];
   if (!f || f.size > 5000000)
