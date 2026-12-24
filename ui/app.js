@@ -444,30 +444,55 @@ function post(type, payload) {
     "*",
   );
 }
-function send(kind, data) {
-  if (pending) return;
-  pending = { id: crypto.randomUUID(), kind, model: models[model][0] };
-  pop(
-    "<h2>" +
-      (kind === "report" ? "Reading report" : "Analyzing inputs") +
-      '</h2><p role="status">Processing your request…</p>',
-  );
-  post("setComponentValue", { value: { ...pending, data }, dataType: "json" });
+// Only the active request may update the dialog. Dismissing it releases
+// the form immediately, even if the server is still completing the old job.
+function releaseRequest() {
+  if (!pending) return;
+  clearTimeout(pending.timer);
+  pending = null;
+}
+modal.addEventListener("close", () => {
+  if (!modal.open) {
+    releaseRequest();
+    delete modal.dataset.risk;
+  }
+});
+function send(kind, data, report = null, save = false) {
+  if (pending && modal.open) return;
+  releaseRequest();
+  const id = crypto.randomUUID();
+  const modelName = report?.model ?? models[model][0];
+  const timeout = kind === "single" ? 20000 : 90000;
+  const timer = setTimeout(() => {
+    if (pending?.id !== id) return;
+    releaseRequest();
+    pop('<h2>Request timed out</h2><p>Close this window and try again.</p>');
+  }, timeout);
+  pending = { id, kind, data, report, save, timer };
+  const title = kind === "report" ? "Reading report"
+    : kind === "explain" ? "Calculating SHAP contributions" : "Analyzing inputs";
+  pop("<h2>" + title + '</h2><p role="status">Processing your request…</p>');
+  post("setComponentValue", { value: {id, kind, model: modelName, data}, dataType: "json" });
 }
 window.addEventListener("message", (e) => {
   if (e.source !== parent || e.data?.type !== "streamlit:render") return;
   const reply = e.data.args.reply;
-  if (!pending || reply?.id !== pending.id) return;
-  const { kind } = pending;
-  pending = null;
+  if (!pending || reply?.id !== pending.id || !modal.open) return;
+  const {kind, data, report, save} = pending;
+  releaseRequest();
   if (reply.error) {
     pop('<h2>Check your inputs</h2><p id="err"></p>');
     q("#err").textContent = reply.error;
     return;
   }
   if (kind === "single") {
-    latest = reply.result[0];
+    latest = { ...reply.result, inputs: data };
     result(latest, true);
+    return;
+  }
+  if (kind === "explain") {
+    report.effects = reply.result.effects ?? [];
+    result(report, save);
     return;
   }
   modal.close();
@@ -543,7 +568,8 @@ function result(r, save) {
           (v > 0 ? "+" : "") + v + " pp",
         ]),
       )
-    : "<p>Explanation unavailable for this run.</p>";
+    : (r.effects ? "<p>Explanation unavailable for this run.</p>" : "") +
+      '<div class="actions"><button class="btn" id="explain">Explain score</button></div>';
   pop(
     '<div class="report ' +
       typeOf(r) +
@@ -566,8 +592,9 @@ function result(r, save) {
       ) +
       "</div>",
   );
+  const explain = q("#explain");
+  if (explain) explain.onclick = () => send("explain", r.inputs, r, save);
 }
-modal.addEventListener("close", () => delete modal.dataset.risk);
 function saveVisit() {
   visits.push({ ...latest, id: ++seq });
   modal.close();

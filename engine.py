@@ -32,7 +32,19 @@ def load(name):
     if name not in [*MODELS.values(), "scaler"]:
         raise ValueError("Unknown model")
     with (ROOT / "models" / (name + ".pkl")).open("rb") as f:
-        return pickle.load(f)
+        fitted = pickle.load(f)
+    # Small interactive batches: avoid spawning a worker pool for each click.
+    if hasattr(fitted, "n_jobs"):
+        fitted.n_jobs = 1
+    for member in getattr(fitted, "named_estimators_", {}).values():
+        if hasattr(member, "n_jobs"):
+            member.n_jobs = 1
+    return fitted
+
+
+@lru_cache
+def feature_columns():
+    return pd.read_csv(ROOT / "data/X_train.csv", nrows=0).columns
 
 
 def encode(frame):
@@ -48,7 +60,7 @@ def encode(frame):
             raise ValueError(f"Check {field}. Expected {bounds[0]} to {bounds[1]}.")
         df[field] = x.astype(float)
     df[list(LIMITS)] = load("scaler").transform(df[list(LIMITS)])
-    cols = pd.read_csv(ROOT / "data/X_train.csv", nrows=0).columns
+    cols = feature_columns()
     return pd.get_dummies(df, columns=list(CATEGORIES), dtype=float).reindex(columns=cols, fill_value=0.0)
 
 
@@ -88,7 +100,10 @@ def handle(req):
             raise ValueError("CSV exceeds 2 MB.")
         df = pd.read_csv(io.StringIO(req["data"]), nrows=2001)
         return predict(df, req["model"])
-    return predict(pd.DataFrame([req["data"]], columns=FIELDS), req["model"], True)
+    if req["kind"] not in ("single", "explain"):
+        raise ValueError("Unknown assessment request")
+    frame = pd.DataFrame([req["data"]], columns=FIELDS)
+    return predict(frame, req["model"], explain=req["kind"] == "explain")[0]
 
 
 def extract_text_from_file(uploaded_file):
