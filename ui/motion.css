@@ -1,0 +1,91 @@
+body {
+  font-family:"Segoe UI",sans-serif;
+  background:radial-gradient(ellipse at 75% 38%,#063633,transparent 49%),#030c11;
+}
+header {view-transition-name:masthead}
+nav button.active {view-transition-name:selection}
+nav button,.btn,.tabs button {border-radius:30px}
+#pause {white-space:nowrap;font-size:13px;padding:11px 16px}
+.hero h1 {letter-spacing:-.055em;line-height:1.02;font-weight:650}
+.hero em {
+  background:linear-gradient(105deg,#45f5b7 25%,#c7fff2 45%,#58e5e9 65%);
+  background-size:230%;
+  background-clip:text;
+  color:transparent;
+  animation:glint 7s ease-in-out infinite alternate;
+}
+@keyframes glint {to{background-position:100%}}
+.btn.solid {background:linear-gradient(115deg,#45efb0,#7df4df);box-shadow:0 9px 34px #32efae25}
+.solid:hover {color:#022a23;box-shadow:0 10px 38px #32efae48}
+button:active {scale:.96}
+.scene img,.scene .tile,.scene .orbit {transition:translate .5s ease-out}
+.scene img {translate:var(--x,0px) var(--y,0px)}
+.scene .tile {translate:calc(var(--x,0px)*-1.4) calc(var(--y,0px)*-1.4)}
+.scene .orbit {translate:calc(var(--x,0px)*.45) calc(var(--y,0px)*.45)}
+.scene::before {
+  content:"";position:absolute;inset:3%;border-radius:50%;
+  background:repeating-conic-gradient(#82ffdd66 0deg .26deg,transparent .26deg 3deg);
+  mask:radial-gradient(closest-side,transparent 97%,black 98%);
+  animation:spin 95s linear infinite;
+}
+.stat strong {font-variant-numeric:tabular-nums}
+.strip .stat {animation:unfold .55s .45s backwards}
+.stat:nth-child(2){animation-delay:.53s}
+.stat:nth-child(3){animation-delay:.61s}
+.stat:nth-child(4){animation-delay:.69s}
+.panel,.strip {background:linear-gradient(125deg,#102b30cf,#061417ed);box-shadow:0 15px 50px #0002}
+.panel {transition:border-color .3s}
+.panel:hover,.panel:focus-within {border-color:#61fccc55}
+.panel .row {flex-wrap:wrap;gap:10px}
+.fields label,.metric {animation:unfold .4s backwards}
+.fields label:nth-child(2),.metric:nth-child(2){animation-delay:.06s}
+.fields label:nth-child(n+3),.metric:nth-child(n+3){animation-delay:.12s}
+.fields label:focus-within {color:var(--green)}
+.completion {margin-top:20px;color:#b9ded9;font-size:14px}
+.completion div {background:#ffffff12;margin-top:9px;border-radius:8px}
+.completion i {display:block;height:5px;border-radius:8px;background:linear-gradient(90deg,#39efb1,#81eafe);transition:width .45s;animation:fillTrack .55s;transform-origin:left}
+@keyframes fillTrack {from{transform:scaleX(0)}}
+@keyframes unfold {from{opacity:0;translate:0 15px}}
+@media screen {
+  dialog[open] {animation:drawer .42s cubic-bezier(.16,.8,.24,1)}
+  dialog::backdrop {backdrop-filter:blur(9px);animation:fadeIn .28s}
+}
+@keyframes drawer {from{opacity:0;translate:0 65px;scale:.96}}
+@keyframes fadeIn {from{opacity:0}}
+::view-transition-old(root){animation:depart .25s both}
+::view-transition-new(root){animation:arrive .4s both}
+@keyframes depart {to{opacity:0;translate:calc(-1 * var(--travel)) 0;scale:.98}}
+@keyframes arrive {from{opacity:0;translate:var(--travel) 0}}
+@media(max-width:760px){
+  #pause {padding:9px;font-size:12px}
+  .hero h1 {font-size:clamp(48px,13vw,72px)}
+}
+body.paused *,body.paused *::before,body.paused *::after,body.paused dialog::backdrop {
+  animation:none!important;transition:none!important;translate:none!important
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after,dialog::backdrop {animation:none!important;transition:none!important}
+}
+.heartStage {position:relative;width:182px;height:182px;margin:10px auto;background:radial-gradient(circle,rgba(var(--rgb),.27),transparent 70%)}
+.track {position:absolute;inset:4px;border:1px solid rgba(var(--rgb),.4);border-radius:50%;animation:spin 7s linear infinite}
+.track:before {content:"";position:absolute;top:-4px;left:50%;width:8px;height:8px;border-radius:50%;background:var(--tone);box-shadow:0 0 12px var(--tone)}
+.track:after {content:"";position:absolute;inset:8px;border:1px dashed rgba(var(--rgb),.4);border-radius:50%}
+.traveller {position:absolute;inset:17px;animation:circleHeart 5s linear infinite;mix-blend-mode:screen}
+.traveller img {width:100%;animation:beat 1.85s infinite;filter:saturate(1.45)}
+.high .traveller img {filter:hue-rotate(-158deg) saturate(2.3) brightness(.84)}
+@keyframes circleHeart {from{transform:rotate(0deg) translateX(10px) rotate(0deg)}to{transform:rotate(360deg) translateX(10px) rotate(-360deg)}}
+.riskNumber {display:block;font-size:44px;line-height:1.1;color:var(--tone);letter-spacing:-2px;margin-bottom:6px}
+.factor {display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;padding:15px 0;border-bottom:1px solid #ffffff13;font-size:14px}
+.factor span {display:block;color:#b8ccca;margin-top:4px}
+.factor strong {font-size:13px}
+.axis {grid-column:1/-1;position:relative;background:#ffffff10;height:6px;border-radius:5px}
+.axis:before {content:"";position:absolute;left:50%;top:-3px;height:12px;border-left:1px solid #adc4c6}
+.axis i {position:absolute;height:100%;background:currentColor;border-radius:5px;animation:fillTrack .75s both}
+.Raised {color:#ff8590;left:50%;transform-origin:left}
+.Lowered {color:#45efb0;right:50%;transform-origin:right}
+.report .factor + small {display:block;margin:20px 0}
+@media print {
+  dialog[open][data-risk] {background:white;overflow:visible;box-shadow:none}
+  .factor {break-inside:avoid}
+  .heartStage {display:none}
+}

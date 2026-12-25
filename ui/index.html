@@ -541,7 +541,9 @@
     .paused .base:after {
       animation-play-state: paused;
     }</style
-  ><link rel="stylesheet" href="modules.css" />
+  ><link rel="stylesheet" href="modules.css?v=2" />
+  <link rel="stylesheet" href="motion.css?v=5" />
+  <link rel="stylesheet" href="themes.css?v=1" />
   <div class="wrap">
     <canvas aria-hidden="true"></canvas>
     <header class="reveal">
@@ -558,10 +560,13 @@
         ><span>HeartSense <em>AI</em></span>
       </div>
       <nav id="nav"></nav>
-      <button class="btn mini" id="replay" onclick="replay()">
-        ↻ &nbsp;Replay intro
-      </button>
+      <div class="tools">
+        <button class="btn mini" id="themes" aria-expanded="false" aria-controls="palette"><i></i> Themes</button>
+        <button class="btn mini" id="pause"></button>
+      </div>
     </header>
+    <section id="palette" aria-label="Choose a theme" hidden></section>
+    <script src="themes.js?v=2"></script>
     <div id="overview">
       <main class="hero">
         <div class="copy">
@@ -569,15 +574,14 @@
             Heart disease prediction
           </div>
           <h1 class="reveal" style="--d: 0.22s">
-            Your heart data.<br /><em>Explained.</em>
+            Your heart,<br /><em>in focus.</em>
           </h1>
           <p class="reveal" style="--d: 0.34s">
-            Explore how 11 clinical measurements shape a heart disease
-            prediction. See which factors influence the result.
+            Try a sample assessment and see how 11 measurements shape the model’s prediction.
           </p>
           <div class="actions reveal" style="--d: 0.48s">
-            <button class="btn solid" onclick="go(1)">Risk Assessment</button
-            ><button class="btn" onclick="go(3)">Compare models</button>
+            <button class="btn solid" onclick="go(1)">Start assessment &nbsp; →</button
+            ><button class="btn" onclick="go(2)">Explore data</button>
           </div>
         </div>
         <div class="scene enter">
@@ -628,7 +632,7 @@
     <main id="workspace"></main>
     <footer class="row">
       <span>Educational use only. No clinical diagnosis.</span
-      ><button id="pause">Ⅱ &nbsp; Pause motion</button>
+      ><button id="replay" onclick="replay()">↻ Replay intro</button>
     </footer>
   </div>
   <dialog id="info">
@@ -645,17 +649,16 @@
     <div id="details"></div>
   </dialog>
   <script src="stats.js"></script>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=5"></script>
   <script>
     const $ = (s) => document.querySelector(s);
-    let stopped = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let stopped = reduced.matches;
     function motion() {
       document.body.classList.toggle("paused", stopped);
-      document
-        .querySelectorAll(".scene,.scene *")
-        .forEach(
-          (e) => (e.style.animationPlayState = stopped ? "paused" : "running"),
-        );
+      draw();
+      $("#pause").hidden = reduced.matches;
+      $("#replay").hidden = reduced.matches;
       $("#pause").textContent = stopped
         ? "▷  Resume motion"
         : "Ⅱ  Pause motion";
@@ -664,7 +667,7 @@
       stopped = !stopped;
       motion();
     };
-    motion();
+    reduced.onchange = () => { stopped = reduced.matches; motion(); };
     function replay() {
       go(0);
       stopped = false;
@@ -679,13 +682,10 @@
     }
     let c = $("canvas"),
       ctx = c.getContext("2d"),
-      t = 0;
+      t = 0, frame;
     function draw() {
-      if (location.hash && location.hash !== "#overview") {
-        ctx.clearRect(0, 0, c.width, c.height);
-        requestAnimationFrame(draw);
-        return;
-      }
+      cancelAnimationFrame(frame);
+      if ($("#overview").hidden || document.hidden) return;
       if (!stopped || !t) {
         let w = c.clientWidth,
           h = c.clientHeight;
@@ -696,7 +696,7 @@
         ctx.clearRect(0, 0, w, h);
         t += 0.009;
         for (let k = 0; k < 10; k++) {
-          ctx.fillStyle = "rgba(47,239,183," + (0.24 - k * 0.017) + ")";
+          ctx.fillStyle = "rgba(" + waveColor + "," + (0.24 - k * 0.017) + ")";
           for (let x = 0; x < w; x += 6) {
             let y =
               h * 0.67 +
@@ -707,8 +707,11 @@
           }
         }
       }
-      requestAnimationFrame(draw);
+      if (!stopped) frame = requestAnimationFrame(draw);
     }
-    draw();
+    new MutationObserver(draw).observe($("#overview"), {attributes:true, attributeFilter:["hidden"]});
+    document.addEventListener("visibilitychange", draw);
+    motion();
   </script>
+  <script src="motion.js?v=2"></script>
 </html>

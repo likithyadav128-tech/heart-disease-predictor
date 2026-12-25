@@ -75,8 +75,12 @@ function explain(d, name, x) {
   const sums = groups.map(()=>0);
   let state=42;
   const random = ()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
-  for (let pass=0; pass<12; pass++) {
-    const base = d.x[Math.floor(random()*d.x.length)];
+  const count = 64;
+  let baseline = 0;
+  for (let pass=0; pass<count; pass++) {
+    const base = d.x[Math.floor((pass+.5)*d.x.length/count)];
+    const start = probability(d,name,base);
+    baseline += start;
     const order = groups.map((_,i)=>i);
     for(let i=order.length-1; i>0; i--) {
       const j=Math.floor(random()*(i+1));
@@ -84,7 +88,7 @@ function explain(d, name, x) {
     }
     for (const path of [order,order.slice().reverse()]) {
       const current=base.slice();
-      let prev=probability(d,name,current);
+      let prev=start;
       for(const i of path) {
         for(const j of groups[i]) current[j]=x[j];
         const next=probability(d,name,current);
@@ -93,15 +97,25 @@ function explain(d, name, x) {
       }
     }
   }
-  return sums.map((v,i)=>[d.fields[i],Number((v*100/24).toFixed(2))])
-    .sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,5);
+  const effects = sums.map((sum,i)=>{
+    const col = d.columns.indexOf(d.fields[i]);
+    let median = null;
+    if (col >= 0 && d.fields[i] !== "FastingBS") {
+      const sorted = d.x.map(row=>row[col]).sort((a,b)=>a-b);
+      const mid = (sorted[Math.floor((sorted.length-1)/2)] + sorted[Math.floor(sorted.length/2)])/2;
+      median = Number((mid*d.scale[col]+d.mean[col]).toFixed(2));
+    }
+    return {i, median, value:sum*100/(2*count)};
+  }).sort((a,b)=>Math.abs(b.value)-Math.abs(a.value));
+  return {effects, baseline:baseline*100/count, count};
 }
 function run(d, {model,kind,data}) {
   const score = values => {
     const x=encode(d,values), p=probability(d,model,x);
     if (!Number.isFinite(p)) throw Error("Unable to calculate a valid model score.");
     const r={high:p>0.5,score:Number((p*100).toFixed(2)),model};
-    if(kind==="explain") r.effects=explain(d,model,x);
+    if(kind==="explain" || kind==="single") Object.assign(r,explain(d,model,x));
+    if(kind==="batch") r.inputs=values.map((v,i)=>d.categories[d.fields[i]]?v:Number(v));
     return r;
   };
   if(kind==="batch") {

@@ -401,7 +401,16 @@ function compare(i) {
     )
     .join("");
 }
-window.addEventListener("hashchange", render);
+let currentPage = slugs.indexOf(location.hash.slice(1));
+window.addEventListener("hashchange", () => {
+  const next = slugs.indexOf(location.hash.slice(1));
+  document.documentElement.style.setProperty("--travel", next < currentPage ? "-54px" : "54px");
+  currentPage = next;
+  if (document.startViewTransition && !document.body.classList.contains("paused")) {
+    document.startViewTransition(render);
+  } else render();
+});
+
 q(".logo").onclick = () => go(0);
 render();
 const highCase = [
@@ -489,13 +498,13 @@ function send(kind, data, report = null, save = false) {
     : kind === "explain" ? "Calculating SHAP contributions" : "Analyzing inputs";
   pop("<h2>" + title + '</h2><p role="status">Processing your request…</p>');
   const request = {id, kind, model: modelName, data};
-  if (streamlitConnected) {
+  if (streamlitConnected && kind !== "explain") {
     post("setComponentValue", {value: request, dataType: "json"});
     return;
   }
   pending.local = true;
   try {
-    if (!worker) worker = new Worker("./inference.js?v=1");
+    if (!worker) worker = new Worker("./inference.js?v=5");
     worker.onmessage = event => deliver(event.data);
     worker.onerror = () => {
       worker?.terminate();
@@ -528,7 +537,11 @@ function deliver(reply) {
     return;
   }
   if (kind === "explain") {
-    report.effects = reply.result.effects ?? [];
+    if (reply.result.score !== report.score || reply.result.high !== report.high) {
+      pop("<p>The browser and server models disagree. Explanation withheld.</p>");
+      return;
+    }
+    Object.assign(report, reply.result);
     result(report, save);
     return;
   }
@@ -584,8 +597,8 @@ function displayBatch() {
     high +
     " High Risk</span></p>" +
     table(
-      ["Row", "Classification", "Model score"],
-      batchRows.map((r, i) => [i + 1, badge(r), r.score + "%"]),
+      ["Row", "Classification", "Model score", "Details"],
+      batchRows.map((r, i) => [i + 1, badge(r), r.score + "%", r.inputs ? btn("Report","result(batchRows["+i+"],false)") : "—"]),
     ) +
     acts(btn("Export results CSV", "exportRows(batchRows)"));
 }
@@ -598,41 +611,49 @@ function exportRows(data) {
     "heartsense-results.csv",
   );
 }
+function explainScore(r) {
+  const scale = Math.max(.01, Math.abs(r.effects[0].value));
+  const describe = ({i,median,value}) => {
+    const [label,choices] = F[i];
+    const input = r.inputs[i];
+    const display = codes[i] ? choices[codes[i].indexOf(input)] : input;
+    const comparison = median === null ? "" :
+      " · " + (input > median ? "Above" : input < median ? "Below" : "At") + " median (" + median + ")";
+    const direction = Math.abs(value)<.005 ? "Neutral" : value>0 ? "Raised" : "Lowered";
+    const amount = Math.abs(value).toFixed(2);
+    return {label, display, comparison, direction, amount};
+  };
+  const main = r.effects.find(e=>Math.abs(e.value)>=.005 && (e.value>0)===r.high);
+  let summary = "";
+  if (main) {
+    const {label,display,direction,amount}=describe(main);
+    summary = `<p><b>${label} · ${display}</b> was the strongest factor pushing toward this result. It ${direction.toLowerCase()} the score by about ${amount} percentage points.</p>`;
+  }
+  const list=r.effects.map(e=>{
+    const {label,display,comparison,direction,amount}=describe(e);
+    return `<div class="factor"><div><b>${label}</b><span>${display}${comparison}</span></div>
+      <strong class="${direction}">${direction} ${amount} pp</strong>
+      <div class="axis"><i class="${direction}" style="width:${49*Math.abs(e.value)/scale}%"></i></div></div>`;
+  }).join("");
+  return `<h3>Why ${labelOf(r).toLowerCase()}?</h3>
+    <p>The score started at a reference average of ${r.baseline.toFixed(2)}%. Together, these inputs brought it to ${r.score.toFixed(2)}%. Scores above 50% are classified as high risk.</p>
+    ${summary}<h3>SHAP breakdown · 11 inputs</h3>
+    <small>Bars show how much each input shifted the score in percentage points (pp). Medians are from the training data, not medical limits.</small>
+    ${list}<small>Estimated using paired SHAP permutations across ${r.count} reference records. These effects explain the model’s output and do not establish causes. Values are rounded.</small>`;
+}
 function result(r, save) {
+  if (!r.effects?.length) return send("explain",r.inputs,r,save);
   modal.dataset.risk = typeOf(r);
-  const effects = r.effects?.length
-    ? rows(
-        r.effects.map(([k, v]) => [
-          k.replaceAll("_", " "),
-          (v > 0 ? "+" : "") + v + " pp",
-        ]),
-      )
-    : (r.effects ? "<p>Explanation unavailable for this run.</p>" : "") +
-      '<div class="actions"><button class="btn" id="explain">Explain score</button></div>';
-  pop(
-    '<div class="report ' +
-      typeOf(r) +
-      '"><div class="riskHead">' +
-      badge(r) +
-      '<h2>Assessment report</h2><div class="ringchart" style="--pct:' +
-      r.score +
-      '%"><div><b>' +
-      r.score +
-      "%</b>Model score</div></div></div>" +
-      rows([["Model", r.model]]) +
-      note(
-        "Research output only. This classification cannot diagnose or rule out heart disease.",
-      ) +
-      "<h3>SHAP contributions</h3><small>Estimated effects in percentage points relative to the reference sample.</small>" +
-      effects +
-      acts(
-        save ? btn("Save to history", "saveVisit()", true) : "",
-        btn("Print / Save PDF", "window.print()"),
-      ) +
-      "</div>",
-  );
-  const explain = q("#explain");
-  if (explain) explain.onclick = () => send("explain", r.inputs, r, save);
+  pop(`<div class="report ${typeOf(r)}"><div class="riskHead">
+    ${badge(r)}
+    <div class="heartStage" aria-hidden="true"><div class="track"></div>
+      <div class="traveller"><img src="heart.png" alt=""></div>
+    </div>
+    <strong class="riskNumber">${r.score.toFixed(2)}%</strong>
+    <div>Model risk score · ${r.model}</div></div>
+    ${note("Educational model score only. This is not a diagnosis or a personal probability of future disease.")}
+    ${explainScore(r)}
+    ${acts(save ? btn("Save to history", "saveVisit()", true) : "",btn("Print / Save PDF", "window.print()"))}</div>`);
 }
 function saveVisit() {
   visits.push({ ...latest, id: ++seq });
